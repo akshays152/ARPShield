@@ -1,0 +1,44 @@
+{
+  "trusted_baseline": {
+    "192.168.1.1": "e4:5f:01:96:47:65",
+    "192.168.1.10": "8c:88:2b:40:07:be",
+    "192.168.1.20": "a4:5e:60:c1:12:34"
+  },
+  "normal_events": [
+    {
+      "timestamp": "2026-12-30T10:15:22.418+00:00",
+      "timestamp_epoch": 1798625722.418,
+      "interface": "Wi-Fi",
+      "sender_ip": "192.168.1.10",
+      "sender_mac": "8c:88:2b:40:07:be",
+      "target_ip": "192.168.1.1",
+      "target_mac": "00:00:00:00:00:00",
+      "operation": "request",
+      "packet_size": 42
+    },
+    {
+      "timestamp": "2026-12-30T10:15:22.421+00:00",
+      "timestamp_epoch": 1798625722.421,
+      "interface": "Wi-Fi",
+      "sender_ip": "192.168.1.1",
+      "sender_mac": "e4:5f:01:96:47:65",
+      "target_ip": "192.168.1.10",
+      "target_mac": "8c:88:2b:40:07:be",
+      "operation": "reply",
+      "packet_size": 42
+    }
+  ],
+  "abnormal_events": [
+    {
+      "timestamp": "2026-12-30T10:16:05.100+00:00",
+      "timestamp_epoch": 1798625765.100,
+      "interface": "Wi-Fi",
+      "sender_ip": "192.168.1.1",
+      "sender_mac": "de:ad:be:ef:00:01",
+      "target_ip": "192.168.1.10",
+      "target_mac": "8c:88:2b:40:07:be",
+      "operation": "reply",
+      "packet_size": 42
+    }
+  ]
+}
