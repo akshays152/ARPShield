@@ -44,6 +44,10 @@ from testing.scenarios.gateway_spoofing import GatewaySpoofingScenario
 from testing.scenarios.duplicate_ip import DuplicateIPScenario
 from testing.scenarios.suspicious_replies import SuspiciousRepliesScenario
 from testing.scenarios.high_arp_rate import HighARPRateScenario
+from testing.scenarios.legitimate_mac_change import LegitimateNewHostScenario
+from testing.scenarios.unexpected_mac_change import UnexpectedMACChangeScenario
+from testing.scenarios.repeated_attack import RepeatedAttackScenario
+from testing.scenarios.post_attack_recovery import PostAttackRecoveryScenario
 from testing.scenarios.base import ScenarioResult
 
 from testing.evaluation.detection_metrics import compute_detection_metrics
@@ -62,11 +66,15 @@ except ImportError:
 # ── All registered scenarios ──────────────────────────────────────────
 ALL_SCENARIOS = [
     NormalARPScenario(),
+    LegitimateNewHostScenario(),
     IPMACConflictScenario(),
     GatewaySpoofingScenario(),
     DuplicateIPScenario(),
     SuspiciousRepliesScenario(),
     HighARPRateScenario(),
+    UnexpectedMACChangeScenario(),
+    RepeatedAttackScenario(),
+    PostAttackRecoveryScenario(),
 ]
 
 
@@ -75,24 +83,37 @@ def _run_scenario_through_detector(
     detector: DetectionAdapter,
 ) -> Dict[str, Any]:
     """Feed one scenario's packets into the detector adapter and
-    collect the outcome.
+    collect the outcome, including time-to-first-detection latency.
     """
     detector.reset()
     packets = scenario_result.packets
 
+    all_events = []
+    first_attack_ns: Optional[int] = None
+    first_detect_ns: Optional[int] = None
+
     start_wall = time.perf_counter_ns()
-    all_events = detector.analyze_batch(packets)
+    for pkt in packets:
+        is_malicious_pkt = pkt.get("label", "normal") != "normal"
+        pkt_start = time.perf_counter_ns()
+        if is_malicious_pkt and first_attack_ns is None:
+            first_attack_ns = pkt_start
+        events = detector.analyze_packet(pkt)
+        pkt_end = time.perf_counter_ns()
+        if events:
+            all_events.extend(events)
+            if first_detect_ns is None:
+                first_detect_ns = pkt_end
     end_wall = time.perf_counter_ns()
     wall_ms = (end_wall - start_wall) / 1e6
 
     actual_detected = len(all_events) > 0
 
-    # Detection latency (from adapter events)
+    # Time-to-first-detection from first malicious packet (or total batch wall time)
     detection_latency_ms: Optional[float] = None
-    if scenario_result.is_attack and all_events:
-        # Use wall time as a proxy; real latency requires Person 2
-        # to timestamp detection events
-        detection_latency_ms = wall_ms
+    if scenario_result.is_attack and all_events and first_detect_ns is not None:
+        ref_ns = first_attack_ns if first_attack_ns is not None else start_wall
+        detection_latency_ms = max((first_detect_ns - ref_ns) / 1e6, 0.001)
 
     # Determine pass/fail
     expected = scenario_result.expected_detection
@@ -179,6 +200,7 @@ def run_evaluation(
     results: List[Dict[str, Any]] = []
     normal_packets_all: List[Dict[str, Any]] = []
     abnormal_packets_all: List[Dict[str, Any]] = []
+    post_mitigation_packets_all: List[Dict[str, Any]] = []
 
     for scenario in scenarios:
         print(f"  Running: {scenario.name} ... ", end="", flush=True)
@@ -189,6 +211,8 @@ def run_evaluation(
         # Collect packets for DDoS impact analysis
         if sr.is_attack:
             abnormal_packets_all.extend(outcome["_packets"])
+        elif "post_mitigation" in sr.tags:
+            post_mitigation_packets_all.extend(outcome["_packets"])
         else:
             normal_packets_all.extend(outcome["_packets"])
 
@@ -212,7 +236,9 @@ def run_evaluation(
     print(f"  Precision:       {detection_metrics['precision']:.4f}")
     print(f"  Recall:          {detection_metrics['recall']:.4f}")
     print(f"  F1 Score:        {detection_metrics['f1_score']:.4f}")
-    print(f"  FP Rate:         {detection_metrics['false_positive_rate']:.4f}")
+    fpr_val = detection_metrics['false_positive_rate']
+    fpr_str = f"{fpr_val:.4f}" if fpr_val is not None else "N/A (no negative samples)"
+    print(f"  FP Rate:         {fpr_str}")
     print()
 
     # ── 3. False positive summary ─────────────────────────────────────
@@ -242,6 +268,7 @@ def run_evaluation(
         detection_events=all_detection_events,
         detection_time_ms=avg_latency,
         mitigation_data=mitigation_data,
+        post_mitigation_packets=post_mitigation_packets_all or None,
     )
 
     print("--- DDoS Impact Analysis --------------------------------------")

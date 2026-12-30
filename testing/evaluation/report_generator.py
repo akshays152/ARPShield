@@ -152,7 +152,9 @@ def _generate_conclusions(metrics: Dict, timing: Dict) -> List[str]:
     else:
         conclusions.append(f"Detection rate is {dr:.0%} — significant improvement needed")
 
-    if fpr == 0:
+    if fpr is None:
+        conclusions.append("False positive rate not reported (no negative samples in dataset)")
+    elif fpr == 0:
         conclusions.append("Zero false positives observed across all normal traffic scenarios")
     elif fpr < 0.1:
         conclusions.append(f"False positive rate is low ({fpr:.0%})")
@@ -209,7 +211,9 @@ def _write_text_summary(
     lines.append(f"  False Negatives:      {metrics.get('false_negatives', 0)}")
     lines.append(f"  Accuracy:             {metrics.get('accuracy', 0):.4f}")
     lines.append(f"  Detection Rate:       {metrics.get('detection_rate', 0):.4f}")
-    lines.append(f"  False Positive Rate:  {metrics.get('false_positive_rate', 0):.4f}")
+    fpr_val = metrics.get('false_positive_rate')
+    fpr_str = f"{fpr_val:.4f}" if fpr_val is not None else "N/A (no negative samples)"
+    lines.append(f"  False Positive Rate:  {fpr_str}")
     lines.append(f"  False Negative Rate:  {metrics.get('false_negative_rate', 0):.4f}")
     lines.append(f"  Precision:            {metrics.get('precision', 0):.4f}")
     lines.append(f"  Recall:               {metrics.get('recall', 0):.4f}")
@@ -329,7 +333,9 @@ def _write_markdown_report(
     lines.append(f"| Detection Rate (Recall) | {metrics.get('detection_rate', 0):.4f} |")
     lines.append(f"| Precision | {metrics.get('precision', 0):.4f} |")
     lines.append(f"| F1 Score | {metrics.get('f1_score', 0):.4f} |")
-    lines.append(f"| False Positive Rate | {metrics.get('false_positive_rate', 0):.4f} |")
+    fpr_val = metrics.get('false_positive_rate')
+    fpr_str = f"{fpr_val:.4f}" if fpr_val is not None else "N/A (no negative samples)"
+    lines.append(f"| False Positive Rate | {fpr_str} |")
     lines.append(f"| False Negative Rate | {metrics.get('false_negative_rate', 0):.4f} |")
     lines.append("")
 

@@ -58,7 +58,7 @@ def compute_detection_metrics(results: List[Dict[str, Any]]) -> Dict[str, Any]:
 
     accuracy = (tp + tn) / max(total, 1)
     detection_rate = tp / max(tp + fn, 1)
-    false_positive_rate = fp / max(fp + tn, 1)
+    false_positive_rate = (fp / (fp + tn)) if (fp + tn) > 0 else None
     false_negative_rate = fn / max(fn + tp, 1)
     precision = tp / max(tp + fp, 1)
     recall = detection_rate  # same formula
@@ -72,7 +72,7 @@ def compute_detection_metrics(results: List[Dict[str, Any]]) -> Dict[str, Any]:
         "false_negatives": fn,
         "accuracy": round(accuracy, 4),
         "detection_rate": round(detection_rate, 4),
-        "false_positive_rate": round(false_positive_rate, 4),
+        "false_positive_rate": round(false_positive_rate, 4) if false_positive_rate is not None else None,
         "false_negative_rate": round(false_negative_rate, 4),
         "precision": round(precision, 4),
         "recall": round(recall, 4),

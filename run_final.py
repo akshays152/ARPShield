@@ -101,8 +101,8 @@ if __name__ == "__main__":
     mitigation_res = MitigationResult(
         triggered=True,
         start_time=datetime.now().isoformat(),
-        action_taken="ISOLATE_DEVICE",
-        result="SUCCESS",
+        action_taken="ISOLATE_DEVICE (DRY_RUN)",
+        result="SUCCESS (DRY_RUN)",
         devices_before=5,
         devices_after=4
     )

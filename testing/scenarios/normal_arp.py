@@ -39,7 +39,7 @@ class NormalARPScenario(BaseScenario):
             t += timedelta(seconds=rng.uniform(0.5, 4.0))
             event = rng.random()
 
-            if event < 0.45:
+            if event < 0.55:
                 # ARP request: "who has <target>?"
                 src_ip = rng.choice(host_ips)
                 src_mac = NORMAL_HOSTS[src_ip]
@@ -52,11 +52,13 @@ class NormalARPScenario(BaseScenario):
                     target_mac=BROADCAST_MAC,
                     operation="request",
                 ))
-            elif event < 0.85:
-                # ARP reply
+            else:
+                # Standard unicast ARP reply (in response to a request)
                 src_ip = rng.choice(list(ALL_HOSTS.keys()))
                 src_mac = ALL_HOSTS[src_ip]
                 dst_ip = rng.choice(host_ips)
+                while dst_ip == src_ip:
+                    dst_ip = rng.choice(host_ips)
                 dst_mac = NORMAL_HOSTS[dst_ip]
                 packets.append(make_packet(
                     timestamp=t,
@@ -64,18 +66,6 @@ class NormalARPScenario(BaseScenario):
                     sender_mac=src_mac,
                     target_ip=dst_ip,
                     target_mac=dst_mac,
-                    operation="reply",
-                ))
-            else:
-                # Gratuitous ARP (normal maintenance)
-                src_ip = rng.choice(host_ips)
-                src_mac = NORMAL_HOSTS[src_ip]
-                packets.append(make_packet(
-                    timestamp=t,
-                    sender_ip=src_ip,
-                    sender_mac=src_mac,
-                    target_ip=src_ip,
-                    target_mac=BROADCAST_MAC,
                     operation="reply",
                 ))
 

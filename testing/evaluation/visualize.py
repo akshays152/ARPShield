@@ -117,6 +117,11 @@ def generate_charts(
     if p:
         paths["confusion_matrix"] = p
 
+    # 6. Precision, Recall, F1, Accuracy summary
+    p = _chart_metrics_summary(detection_metrics, output_dir, suffix)
+    if p:
+        paths["metrics_summary"] = p
+
     plt.close("all")
     return paths
 
@@ -347,6 +352,45 @@ def _chart_confusion_matrix(
     ax.set_title(f"Confusion Matrix{suffix}")
     fig.tight_layout()
     path = os.path.join(output_dir, "chart_confusion_matrix.png")
+    fig.savefig(path, dpi=150)
+    plt.close(fig)
+    return path
+
+
+def _chart_metrics_summary(
+    metrics: Dict[str, Any],
+    output_dir: str,
+    suffix: str,
+) -> Optional[str]:
+    """Bar chart: Accuracy, Precision, Recall, and F1-Score."""
+    names = ["Accuracy", "Precision", "Recall", "F1-Score"]
+    values = [
+        metrics.get("accuracy", 0.0) * 100,
+        metrics.get("precision", 0.0) * 100,
+        metrics.get("recall", 0.0) * 100,
+        metrics.get("f1_score", 0.0) * 100,
+    ]
+    colors = [
+        _COLORS["post_mitigation"],
+        _COLORS["normal"],
+        _COLORS["accent"],
+        "#7E57C2",
+    ]
+
+    fig, ax = plt.subplots(figsize=(6.5, 4))
+    bars = ax.bar(names, values, color=colors, width=0.5, edgecolor="white")
+    for bar, val in zip(bars, values):
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            bar.get_height() + 1.5,
+            f"{val:.1f}%",
+            ha="center", va="bottom", fontweight="bold",
+        )
+    ax.set_ylim(0, 112)
+    ax.set_ylabel("Score (%)")
+    ax.set_title(f"Detection Performance Metrics{suffix}")
+    fig.tight_layout()
+    path = os.path.join(output_dir, "chart_metrics_summary.png")
     fig.savefig(path, dpi=150)
     plt.close(fig)
     return path

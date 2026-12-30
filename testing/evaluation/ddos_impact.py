@@ -359,6 +359,7 @@ def build_ddos_impact_report(
     detection_events: List[Dict[str, Any]],
     detection_time_ms: Optional[float] = None,
     mitigation_data: Optional[Dict[str, Any]] = None,
+    post_mitigation_packets: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Build a complete DDoS / network-impact analysis report.
 
@@ -401,6 +402,7 @@ def build_ddos_impact_report(
     ddos_impact = analyze_ddos_impact(
         normal_data=normal_packets,
         suspicious_data=abnormal_packets,
+        post_mitigation_data=post_mitigation_packets,
         detection_latency_ms=detection_time_ms,
     )
 
@@ -408,6 +410,7 @@ def build_ddos_impact_report(
     phase_comparison = compare_mitigation_phases(
         normal_data=normal_packets,
         suspicious_data=abnormal_packets,
+        post_mitigation_data=post_mitigation_packets,
     )
 
     report = {
