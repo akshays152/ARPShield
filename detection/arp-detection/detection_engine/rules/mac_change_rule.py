@@ -1,3 +1,7 @@
+from detection_engine.alert_generator import make_alert
+from detection_engine.severity import severity_for
+
+
 def check(packet, ctx):
     ip = packet["src_ip"]
     if ctx.arp_table.mac_changed(ip, now=packet.get("timestamp")):

@@ -41,6 +41,23 @@ def _pkt(
     }
 
 
+def _rules(alerts):
+    """Extract rule/event_type names from either dict or DetectionEvent."""
+    out = set()
+    for a in alerts:
+        if isinstance(a, dict):
+            out.add(a.get("rule") or a.get("event_type"))
+        else:
+            out.add(getattr(a, "event_type", None) or getattr(a, "rule", None))
+    return out
+
+
+def _field(alert, key, default=None):
+    if isinstance(alert, dict):
+        return alert.get(key, default)
+    return getattr(alert, key, default)
+
+
 class TestSevenDetectionRules(unittest.TestCase):
     """Direct positive, negative, and boundary tests for all 7 rules."""
 
@@ -60,7 +77,7 @@ class TestSevenDetectionRules(unittest.TestCase):
             src_mac="de:ad:be:ef:00:01",
             op="request",
         ))
-        rules = {a["rule"] for a in alerts}
+        rules = _rules(alerts)
         self.assertIn("baseline_violation", rules)
 
     def test_rule2_gateway_impersonation(self):
@@ -83,9 +100,9 @@ class TestSevenDetectionRules(unittest.TestCase):
             dst_mac="11:22:33:44:55:66",
             op="reply",
         ))
-        gw_alerts = [a for a in alerts if a["rule"] == "gateway_impersonation"]
+        gw_alerts = [a for a in alerts if _field(a, "event_type") == "gateway_impersonation" or _field(a, "rule") == "gateway_impersonation"]
         self.assertEqual(len(gw_alerts), 1)
-        self.assertEqual(gw_alerts[0]["severity"].upper(), "CRITICAL")
+        self.assertEqual(str(_field(gw_alerts[0], "severity", "")).upper(), "CRITICAL")
 
     def test_rule3_ip_mac_conflict(self):
         det = _make_detector()
@@ -102,7 +119,7 @@ class TestSevenDetectionRules(unittest.TestCase):
             src_mac="00:11:22:33:44:99",
             op="request",
         ))
-        rules = {a["rule"] for a in alerts}
+        rules = _rules(alerts)
         self.assertIn("ip_mac_conflict", rules)
 
     def test_rule4_duplicate_mac_claim(self):
@@ -119,7 +136,7 @@ class TestSevenDetectionRules(unittest.TestCase):
             src_mac=shared_mac,
             op="request",
         ))
-        rules = {a["rule"] for a in alerts}
+        rules = _rules(alerts)
         self.assertIn("duplicate_mac_claim", rules)
 
     def test_rule5_unexpected_mac_change(self):
@@ -138,7 +155,7 @@ class TestSevenDetectionRules(unittest.TestCase):
             op="request",
             ts=now,
         ))
-        rules = {a["rule"] for a in alerts}
+        rules = _rules(alerts)
         self.assertIn("mac_change", rules)
 
     def test_rule6_suspicious_and_gratuitous_arp_reply(self):
@@ -160,7 +177,7 @@ class TestSevenDetectionRules(unittest.TestCase):
             dst_mac="ff:ff:ff:ff:ff:ff",
             op="reply",
         ))
-        self.assertIn("gratuitous_arp", {a["rule"] for a in alerts_grat})
+        self.assertIn("gratuitous_arp", _rules(alerts_grat))
 
         # Broadcast ARP reply (src_ip != dst_ip, dst_mac == broadcast) -> suspicious_arp_reply
         alerts_bcast = det.process(_pkt(
@@ -170,7 +187,7 @@ class TestSevenDetectionRules(unittest.TestCase):
             dst_mac="ff:ff:ff:ff:ff:ff",
             op="reply",
         ))
-        self.assertIn("suspicious_arp_reply", {a["rule"] for a in alerts_bcast})
+        self.assertIn("suspicious_arp_reply", _rules(alerts_bcast))
 
     def test_rule7_rate_threshold_boundaries(self):
         det = _make_detector()
@@ -184,19 +201,19 @@ class TestSevenDetectionRules(unittest.TestCase):
 
         # 51st packet -> rate_threshold_low
         alerts_51 = det.process(_pkt(src_ip=ip, src_mac=mac, op="request"))
-        self.assertIn("rate_threshold_low", {a["rule"] for a in alerts_51})
+        self.assertIn("rate_threshold_low", _rules(alerts_51))
 
         # Advance to 201st packet -> rate_threshold_high
         for _ in range(149):
             det.process(_pkt(src_ip=ip, src_mac=mac, op="request"))
         alerts_201 = det.process(_pkt(src_ip=ip, src_mac=mac, op="request"))
-        self.assertIn("rate_threshold_high", {a["rule"] for a in alerts_201})
+        self.assertIn("rate_threshold_high", _rules(alerts_201))
 
         # Advance to 501st packet -> rate_threshold_critical
         for _ in range(299):
             det.process(_pkt(src_ip=ip, src_mac=mac, op="request"))
         alerts_501 = det.process(_pkt(src_ip=ip, src_mac=mac, op="request"))
-        self.assertIn("rate_threshold_critical", {a["rule"] for a in alerts_501})
+        self.assertIn("rate_threshold_critical", _rules(alerts_501))
 
 
 class TestMetricsEdgeCases(unittest.TestCase):
