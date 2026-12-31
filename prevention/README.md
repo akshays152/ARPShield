@@ -1,83 +1,201 @@
-# ARPShield — Person 4: Risk & Prevention
 
-This module converts detection results into an explainable risk level and
-creates administrator-approved defensive response requests.
+# ARPShield — Person 4: Prevention and Mitigation
+
+## Overview
+
+The Person 4 module provides a defensive response and mitigation workflow for ARPShield.
+
+It consumes structured detection alerts from Person 2, records security incidents, determines an appropriate response based on detection severity, and requires administrator approval before executing a response.
+
+All mitigation operations run in DRY_RUN mode. No actual network configuration or device state is modified.
 
 ## Responsibilities
 
-- Combine rule-based findings and Isolation Forest output.
-- Produce `LOW`, `MEDIUM`, `HIGH`, or `CRITICAL` risk.
-- Maintain a trusted-device list.
-- Generate JSONL incident logs.
-- Create response requests for high/critical incidents.
-- Require explicit administrator approval before a response is executed.
-- Keep the response layer defensive and lab-safe.
+- Consume structured detection events and alert dictionaries.
+- Map detection severity to appropriate defensive response actions.
+- Maintain trusted-device information.
+- Record incidents in JSONL format.
+- Create and persist response requests.
+- Require explicit administrator approval.
+- Record approval, rejection, execution status, and errors.
+- Simulate containment and recovery operations.
+- Persist simulated containment state.
+- Maintain an append-only mitigation audit log.
+- Compare before-and-after traffic measurements.
+- Monitor whether suspicious traffic has decreased.
 
-## Risk model
+## Architecture
 
-The default score is:
+The Person 4 workflow follows this sequence:
 
-`Risk = 0.60 * RuleScore + 0.40 * MLScore`
+1. Person 2 generates a structured detection event.
+2. Person 4 receives and normalizes the detection.
+3. The incident is recorded.
+4. Detection severity determines the proposed defensive action.
+5. A response request is created with PENDING status.
+6. An administrator approves or rejects the request.
+7. Approved requests execute in DRY_RUN mode.
+8. Simulated mitigation state and audit records are persisted.
+9. Recovery and monitoring results can be recorded separately.
 
-If rule-based detection and ML both flag the same event, a +10 correlation
-bonus is applied. Trusted devices receive a 10% prioritisation reduction,
-but a trusted device never bypasses a strong security finding.
+## Severity-based response policy
 
-Thresholds:
+| Detection severity | Proposed response |
+|---|---|
+| CRITICAL | ISOLATE_DEVICE |
+| HIGH | ISOLATE_DEVICE |
+| MEDIUM | MARK_DEVICE_UNTRUSTED |
+| LOW | ALERT_ADMIN |
+| INFO | ALERT_ADMIN |
 
-| Score | Risk |
-|---:|---|
-| 0–24.99 | LOW |
-| 25–49.99 | MEDIUM |
-| 50–74.99 | HIGH |
-| 75–100 | CRITICAL |
+The detection severity supplied by Person 2 remains authoritative.
 
-## ML integration
+## Response approval workflow
 
-The existing ARPShield ML module produces `anomaly_score` and `is_anomaly`.
-Its README explicitly describes these as downstream inputs for a risk engine.
+Supported response actions:
 
-The raw Isolation Forest score is not treated as a percentage. It is mapped
-to 0–100 using configurable normal/critical reference points.
+- ALERT_ADMIN
+- MARK_DEVICE_UNTRUSTED
+- ISOLATE_DEVICE
+- REFRESH_ARP_BASELINE
 
-## Example
+Response statuses:
+
+- PENDING
+- APPROVED
+- REJECTED
+- DRY_RUN
+- EXECUTED
+- FAILED
+
+A response cannot execute unless its status is APPROVED.
+
+The workflow records administrator identity, approval timestamps, execution results, and failure information.
+
+## DRY_RUN mitigation
+
+The mitigation controller supports simulated defensive actions:
+
+- Alert administrator.
+- Mark a device as untrusted.
+- Record simulated device containment.
+- Record simulated recovery.
+
+Simulated containment state is persisted in JSON, while mitigation and recovery events are recorded in JSONL audit logs.
+
+Live mitigation is disabled. Initializing the controller with `dry_run=False` is rejected.
+
+## Recovery and rollback
+
+The recovery mechanism clears the corresponding simulated containment record.
+
+It records a recovery event in the audit log.
+
+Clearing a simulated record does not establish that an actual device or network has recovered.
+
+## Impact analysis
+
+The `ImpactAnalyzer` compares supplied before-and-after measurements:
+
+- ARP traffic rates.
+- Suspicious traffic rates.
+- Number of affected hosts.
+- Mitigation duration.
+- Recovery verification status.
+
+It calculates ARP traffic reduction, suspicious traffic reduction, and affected-host reduction.
+
+The analyzer uses supplied measurements and does not independently capture network traffic.
+
+## Post-mitigation monitoring
+
+The `MitigationMonitor` compares abnormal traffic rates before and after mitigation.
+
+Its default improvement threshold is 20%.
+
+Possible results:
+
+- IMPROVED
+- NOT_IMPROVED
+
+The monitoring module evaluates supplied measurements. Packet collection remains the responsibility of the network-monitoring component.
+
+## Integration example
 
 ```python
 from prevention.service import RiskResponseService
 
 service = RiskResponseService()
 
-result = service.process_event(
-    device_mac="aa:bb:cc:dd:ee:ff",
-    device_ip="192.168.1.25",
-    rule_findings={
-        "mac_ip_change": True,
-        "unsolicited_reply": 0.8,
-        "high_arp_rate": True,
-    },
-    anomaly_score=-0.22,
-    is_anomaly=True,
+alert = {
+    "alert_id": "test-001",
+    "event_type": "ip_mac_conflict",
+    "severity": "High",
+    "reason": "IP and MAC association conflict",
+    "affected_ip": "192.0.2.10",
+    "affected_mac": "02:00:00:00:00:10"
+}
+
+result = service.process_detection(alert)
+
+request = result["response_request"]
+
+print("Incident:", result["incident"])
+print("Response:", request)
+
+# Administrator approval is required.
+request_id = request["request_id"]
+
+service.responses.approve(
+    request_id,
+    "Test Administrator"
 )
 
-print(result["risk"])
-print(result["response_request"])
+# Executes in DRY_RUN mode only.
+execution = service.responses.execute(request_id)
+
+print("Execution status:", execution.status)
+print("Execution mode:", execution.execution_mode)
 ```
 
-A high/critical result creates a pending `ISOLATE_DEVICE` request. The
-request is not executed automatically. An administrator must call:
+## Project files
 
-```python
-service.responses.approve("resp-1", "admin")
-service.responses.execute("resp-1")
+| File | Responsibility |
+|---|---|
+| `service.py` | Detection integration and response coordination |
+| `response_workflow.py` | Approval, rejection, and execution workflow |
+| `mitigation.py` | Simulated containment, recovery, and audit |
+| `incident_logger.py` | Incident logging |
+| `trusted_devices.py` | Trusted-device management |
+| `risk_engine.py` | Existing risk-scoring implementation |
+| `impact.py` | Before-and-after impact calculations |
+| `monitoring.py` | Post-mitigation monitoring |
+
+## Testing
+
+Run the Person 4 Phase 2 tests from the repository root:
+
+```powershell
+python -m pytest tests\test_person4_phase2.py -v
 ```
 
-The default executor is a dry-run executor. A project-specific authorized
-lab integration can replace it with a controlled response adapter.
+Run Python compilation checks:
 
-## Run tests
-
-From the repository root:
-
-```bash
-python -m unittest discover -s tests -p "test_person4.py"
+```powershell
+python -m py_compile prevention\service.py
+python -m py_compile prevention\mitigation.py
+python -m py_compile prevention\response_workflow.py
+python -m py_compile prevention\impact.py
+python -m py_compile prevention\monitoring.py
 ```
+
+## Safety limitations
+
+This implementation is designed for defensive testing and controlled demonstrations.
+
+- No offensive ARP packet generation is implemented.
+- No live network isolation is performed.
+- No actual device configuration is modified.
+- Administrator approval is required before simulated response execution.
+- Recovery records represent simulated recovery only.
+- Traffic measurements must be supplied by an appropriate monitoring component.
