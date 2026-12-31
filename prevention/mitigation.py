@@ -1,13 +1,15 @@
 
-"""Controlled and reversible mitigation layer for ARPShield.
+"""Persistent, simulated mitigation and recovery for ARPShield.
 
-All mitigation and recovery actions are simulated.
-No host network configuration is modified.
-Live network containment is disabled.
+All actions are DRY_RUN only. No host network configuration is modified.
+Active simulated containment records and an append-only audit log persist
+across application restarts.
 """
 
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+import json
+from pathlib import Path
 from typing import Any, Dict, Optional
 
 
@@ -27,7 +29,7 @@ class MitigationResult:
 
 
 class MitigationController:
-    """Execute simulated defensive actions."""
+    """Manage persistent simulated defensive actions."""
 
     SAFE_ACTIONS = {
         "ALERT_ADMIN",
@@ -35,9 +37,30 @@ class MitigationController:
         "ISOLATE_DEVICE",
     }
 
-    def __init__(self, dry_run: bool = True):
-        self.dry_run = dry_run
-        self.active_containments: Dict[str, Dict[str, Any]] = {}
+    def __init__(
+        self,
+        dry_run: bool = True,
+        state_path: str = "prevention/active_containments.json",
+        audit_path: str = "prevention/mitigation_audit.jsonl",
+    ):
+        if not dry_run:
+            raise RuntimeError(
+                "Live mitigation is disabled. "
+                "Only DRY_RUN mode is supported."
+            )
+
+        self.dry_run = True
+        self.state_path = Path(state_path)
+        self.audit_path = Path(audit_path)
+
+        self.state_path.parent.mkdir(
+            parents=True, exist_ok=True
+        )
+        self.audit_path.parent.mkdir(
+            parents=True, exist_ok=True
+        )
+
+        self.active_containments = self._load_state()
 
     @staticmethod
     def _timestamp() -> str:
@@ -47,26 +70,90 @@ class MitigationController:
     def _target_key(
         target: Dict[str, Optional[str]]
     ) -> str:
-        mac = target.get("mac") or ""
+        mac = (target.get("mac") or "").lower()
         ip = target.get("ip") or ""
-        return f"{mac.lower()}|{ip}"
+        return f"{mac}|{ip}"
+
+    def _load_state(self) -> Dict[str, Dict[str, Any]]:
+        if not self.state_path.exists():
+            return {}
+
+        try:
+            data = json.loads(
+                self.state_path.read_text(encoding="utf-8")
+            )
+
+            if not isinstance(data, dict):
+                raise ValueError("Invalid containment state format")
+
+            return data
+
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise ValueError(
+                f"Could not load containment state: {exc}"
+            ) from exc
+
+    def _save_state(self) -> None:
+        temporary_path = self.state_path.with_suffix(
+            self.state_path.suffix + ".tmp"
+        )
+
+        temporary_path.write_text(
+            json.dumps(
+                self.active_containments,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+
+        temporary_path.replace(self.state_path)
+
+    def _audit(
+        self,
+        result: MitigationResult,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        """Append an auditable record of the operation."""
+
+        record = result.to_dict()
+        record["details"] = details or {}
+
+        with self.audit_path.open(
+            "a",
+            encoding="utf-8",
+        ) as file:
+            file.write(
+                json.dumps(record, sort_keys=True) + "\n"
+            )
+
+    def read_audit(self) -> list[Dict[str, Any]]:
+        """Read persisted mitigation and recovery history."""
+
+        if not self.audit_path.exists():
+            return []
+
+        records = []
+
+        for line in self.audit_path.read_text(
+            encoding="utf-8"
+        ).splitlines():
+            if line.strip():
+                records.append(json.loads(line))
+
+        return records
 
     def apply(
         self,
         action: str,
         target: Dict[str, Optional[str]],
     ) -> MitigationResult:
-        """Apply a simulated defensive action."""
+        """Record a simulated defensive action."""
+
+        action = action.upper()
 
         if action not in self.SAFE_ACTIONS:
             raise ValueError(
                 f"Unsupported mitigation action: {action}"
-            )
-
-        if not self.dry_run:
-            raise RuntimeError(
-                "Live mitigation is disabled. "
-                "Only DRY_RUN actions are supported."
             )
 
         timestamp = self._timestamp()
@@ -85,8 +172,7 @@ class MitigationController:
             )
 
         else:
-            # ISOLATE_DEVICE: simulated containment only.
-            key = self._target_key(target)
+            key = self._target_key(target_copy)
 
             self.active_containments[key] = {
                 "target": target_copy,
@@ -94,12 +180,14 @@ class MitigationController:
                 "mode": "DRY_RUN",
             }
 
+            self._save_state()
+
             message = (
-                "DRY_RUN: Containment recorded; "
+                "DRY_RUN: Simulated containment recorded; "
                 "no network configuration changed."
             )
 
-        return MitigationResult(
+        result = MitigationResult(
             action=action,
             status="DRY_RUN",
             target=target_copy,
@@ -107,18 +195,21 @@ class MitigationController:
             message=message,
         )
 
+        self._audit(result)
+        return result
+
     def recover(
         self,
         target: Dict[str, Optional[str]],
     ) -> MitigationResult:
-        """Clear a simulated containment record."""
+        """Clear a simulated containment record and audit recovery."""
 
         key = self._target_key(target)
         timestamp = self._timestamp()
         target_copy = dict(target)
 
         if key not in self.active_containments:
-            return MitigationResult(
+            result = MitigationResult(
                 action="RECOVER_DEVICE",
                 status="NOT_FOUND",
                 target=target_copy,
@@ -129,9 +220,13 @@ class MitigationController:
                 ),
             )
 
-        del self.active_containments[key]
+            self._audit(result)
+            return result
 
-        return MitigationResult(
+        del self.active_containments[key]
+        self._save_state()
+
+        result = MitigationResult(
             action="RECOVER_DEVICE",
             status="DRY_RUN",
             target=target_copy,
@@ -142,16 +237,16 @@ class MitigationController:
             ),
         )
 
+        self._audit(result)
+        return result
+
     def is_contained(
         self,
         target: Dict[str, Optional[str]],
     ) -> bool:
-        """Check whether a simulated containment record exists."""
+        """Check persistent simulated containment state."""
 
-        return (
-            self._target_key(target)
-            in self.active_containments
-        )
+        return self._target_key(target) in self.active_containments
 
     def monitor(
         self,
