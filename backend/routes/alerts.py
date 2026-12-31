@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 import uuid
 
@@ -147,7 +147,7 @@ def create_alert():
     # Timestamp
     # --------------------------------------------------------
 
-    timestamp = datetime.utcnow()
+    timestamp = datetime.now(timezone.utc)
 
     if data.get("timestamp"):
 

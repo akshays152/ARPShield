@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from database.database import db
 
 
@@ -11,7 +11,7 @@ class NetworkImpactMetric(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
 
-    timestamp = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+    timestamp = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
     arp_rate_per_sec = db.Column(db.Float, nullable=False, default=0.0)
     request_reply_ratio = db.Column(db.Float, nullable=False, default=0.0)
     unique_mac_count = db.Column(db.Integer, nullable=False, default=0)

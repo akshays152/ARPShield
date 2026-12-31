@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from database.database import db
 
 
@@ -26,9 +26,9 @@ class Device(db.Model):
     # Whitelist / trust flag
     trusted = db.Column(db.Boolean, nullable=False, default=False, index=True)
 
-    first_seen = db.Column(db.DateTime, nullable=True, default=datetime.utcnow)
+    first_seen = db.Column(db.DateTime, nullable=True, default=lambda: datetime.now(timezone.utc))
     last_seen = db.Column(
-        db.DateTime, nullable=True, default=datetime.utcnow, onupdate=datetime.utcnow
+        db.DateTime, nullable=True, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
     )
 
     def to_dict(self) -> dict:

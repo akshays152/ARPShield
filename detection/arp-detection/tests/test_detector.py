@@ -110,25 +110,37 @@ def test_rate_threshold():
     """A burst of 60 ARP packets from one MAC should trigger a rate rule."""
     d = ARPSpoofDetector()
     mac = "aa:aa:aa:aa:aa:aa"
-    alerts = []
+    all_alerts = []
     now = time.time()
+
     for i in range(60):
-        # same-MAC packets within the 1-second sliding window
-        alerts = d.process(make(mac, "192.168.1.99", timestamp=now + i * 0.001))
-    fired = rules_fired(alerts)
-    assert any(r.startswith("rate_threshold") for r in fired), f"Got: {fired}"
+        all_alerts.extend(
+            d.process(
+                make(mac, "192.168.1.99", timestamp=now + i * 0.001)
+            )
+        )
+
+    fired = rules_fired(all_alerts)
+    assert any(r.startswith("rate_threshold") for r in fired), \
+        f"Got: {fired}"
 
 
 def test_rate_threshold_critical():
     """A flood of 600 ARP packets/sec should escalate to Critical."""
     d = ARPSpoofDetector()
     mac = "bb:bb:bb:bb:bb:bb"
-    alerts = []
+    all_alerts = []
     now = time.time()
+
     for i in range(600):
-        alerts = d.process(make(mac, "192.168.1.98", timestamp=now + i * 0.001))
-    assert any(a["severity"] == "Critical" for a in alerts), \
-        f"Expected Critical, got: {alerts}"
+        all_alerts.extend(
+            d.process(
+                make(mac, "192.168.1.98", timestamp=now + i * 0.001)
+            )
+        )
+
+    assert any(a["severity"] == "Critical" for a in all_alerts), \
+        f"Expected Critical, got: {all_alerts}"
 
 
 # ---------------------------------------------------------------------------

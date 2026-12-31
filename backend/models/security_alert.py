@@ -1,5 +1,5 @@
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from database.database import db
 
 
@@ -16,7 +16,7 @@ class SecurityAlert(db.Model):
     id = db.Column(db.Integer, primary_key=True)
 
     alert_id = db.Column(db.String(64), nullable=False, unique=True, index=True)
-    timestamp = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+    timestamp = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
 
     rule_name = db.Column(db.String(100), nullable=False, index=True)
     event_type = db.Column(db.String(50), nullable=False, index=True)

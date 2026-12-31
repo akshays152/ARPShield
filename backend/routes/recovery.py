@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
 from flask import Blueprint, jsonify, request
 
@@ -191,7 +191,7 @@ def update_recovery_check(recovery_id):
 
         if mitigation and mitigation.incident:
             mitigation.incident.status = "RESOLVED"
-            mitigation.incident.resolved_at = datetime.utcnow()
+            mitigation.incident.resolved_at = datetime.now(timezone.utc)
 
     else:
         any_unhealthy = (
@@ -207,7 +207,7 @@ def update_recovery_check(recovery_id):
                 "have not passed."
             )
 
-    recovery_log.timestamp = datetime.utcnow()
+    recovery_log.timestamp = datetime.now(timezone.utc)
 
     try:
         db.session.commit()

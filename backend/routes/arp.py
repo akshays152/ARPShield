@@ -5,6 +5,7 @@ from flask import Blueprint, request, jsonify
 from database.database import db
 from backend.models.arp_packet_log import ArpPacketLog
 from backend.services.retention_service import RetentionService
+from backend.services.device_observation_service import (DeviceObservationService)
 
 
 arp_bp = Blueprint(
@@ -14,6 +15,7 @@ arp_bp = Blueprint(
 )
 
 retention_service = RetentionService()
+device_observation_service = DeviceObservationService()
 
 
 @arp_bp.route("/packets", methods=["POST"])
@@ -80,11 +82,17 @@ def ingest_packets():
                     packet["timestamp"].replace("Z", "+00:00")
                 ).replace(tzinfo=None)
 
+        observed_count = device_observation_service.record_batch(packets)
+
         logged_count = retention_service.record_batch(packets)
+
+        if logged_count == 0:
+            db.session.commit()
 
         return jsonify({
             "status": "ok",
             "received": len(packets),
+            "devices_updated": observed_count,
             "logged": logged_count
         }), 201
 

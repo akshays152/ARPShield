@@ -7,7 +7,7 @@ Enforces SQLite database boundaries for a capstone-scale deployment:
 4. Oldest records are automatically pruned when the cap is reached.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from database.database import db
 from backend.models.arp_packet_log import ArpPacketLog
@@ -68,7 +68,7 @@ class RetentionService:
             return None
 
         entry = ArpPacketLog(
-            timestamp=timestamp or datetime.utcnow(),
+            timestamp=timestamp or datetime.now(timezone.utc),
             sender_ip=sender_ip,
             sender_mac=sender_mac,
             target_ip=target_ip,
@@ -106,7 +106,7 @@ class RetentionService:
                 continue
 
             entry = ArpPacketLog(
-                timestamp=pkt.get("timestamp") or datetime.utcnow(),
+                timestamp=pkt.get("timestamp") or datetime.now(timezone.utc),
                 sender_ip=pkt["sender_ip"],
                 sender_mac=pkt["sender_mac"],
                 target_ip=pkt["target_ip"],

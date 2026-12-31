@@ -2,6 +2,7 @@ from flask import Blueprint, request, jsonify
 
 from database.database import db
 from backend.models.device import Device
+from backend.models.ip_mac_mapping import IpMacMapping
 
 
 devices_bp = Blueprint(
@@ -43,11 +44,26 @@ def get_devices():
         .all()
     )
 
+    mappings = {
+        mapping.ip_address: mapping
+        for mapping in IpMacMapping.query.all()
+    }
+
+    device_data = []
+
+    for device in devices:
+        item = device.to_dict()
+
+        mapping = mappings.get(device.ip_address)
+
+        item["mapping_conflict"] = (
+            mapping.conflict_detected if mapping else False
+        )
+
+        device_data.append(item)
+
     return jsonify({
         "status": "ok",
-        "count": len(devices),
-        "devices": [
-            device.to_dict()
-            for device in devices
-        ]
+        "count": len(device_data),
+        "devices": device_data
     })

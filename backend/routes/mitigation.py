@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 import uuid
 
 from flask import Blueprint, jsonify, request
@@ -236,7 +236,7 @@ def execute_mitigation(request_id):
         "execution_result",
         "Execution delegated to mitigation engine."
     )
-    item.executed_at = datetime.utcnow()
+    item.executed_at = datetime.now(timezone.utc)
 
     db.session.commit()
 

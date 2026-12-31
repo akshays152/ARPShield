@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from database.database import db
 
 
@@ -21,7 +21,7 @@ class RecoveryLog(db.Model):
     target_mac = db.Column(db.String(17), nullable=False, index=True)
     target_ip = db.Column(db.String(45), nullable=True)
 
-    timestamp = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+    timestamp = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
 
     arp_cache_healthy = db.Column(db.Boolean, nullable=False, default=False)
     gateway_reachable = db.Column(db.Boolean, nullable=False, default=False)

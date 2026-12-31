@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from database.database import db
 
 
@@ -14,7 +14,7 @@ class ArpPacketLog(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
 
-    timestamp = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+    timestamp = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
     sender_ip = db.Column(db.String(45), nullable=False, index=True)
     sender_mac = db.Column(db.String(17), nullable=False, index=True)
     target_ip = db.Column(db.String(45), nullable=False)

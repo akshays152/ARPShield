@@ -125,8 +125,8 @@ def run_capture(
                     for detection in detections:
                         logging.warning(
                             "  [%s] %s",
-                            detection.severity.value,
-                            detection.event_type.value,
+                            detection.severity,
+                            detection.event_type,
                         )
             except Exception as error:
                 logging.error("Detection error: %s", error)

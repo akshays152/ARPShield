@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from database.database import db
 
 
@@ -27,7 +27,7 @@ class MitigationRequest(db.Model):
     approved_by = db.Column(db.String(50), nullable=True)
     execution_result = db.Column(db.Text, nullable=True)
 
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
     executed_at = db.Column(db.DateTime, nullable=True)
 
     # Relationships

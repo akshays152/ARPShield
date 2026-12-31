@@ -1,30 +1,39 @@
+
+import sys
+import uuid
+from pathlib import Path
+
 import requests
 
-from detection.src.detection_models import (
-    ARPPacket,
-    ARPOperation,
-)
-from detection.src.detection_manager import DetectionManager
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DETECTION_ROOT = PROJECT_ROOT / "detection" / "arp-detection"
+
+if str(DETECTION_ROOT) not in sys.path:
+    sys.path.insert(0, str(DETECTION_ROOT))
+
+from detection_engine.detector import ARPSpoofDetector
 
 
 class DetectionService:
-    """
-    Connects the rule-based ARP detection engine
-    with the Flask backend.
-    """
+    """Connects the updated rule-based detector to the Flask backend."""
 
-    def __init__(self, gateway_ips=None):
-
-        if gateway_ips is None:
-            gateway_ips = ["172.25.160.47"]
-
-        self.manager = DetectionManager(
-            gateway_ips=gateway_ips
+    def __init__(self, gateway_ips=None, backend_url=None):
+        baseline_path = (
+            DETECTION_ROOT / "config" / "trusted_baseline.json"
         )
+
+        self.detector = ARPSpoofDetector(
+            baseline_path=str(baseline_path)
+        )
+
+        self.gateway_ips = gateway_ips or []
 
         self.backend_url = (
-            "http://127.0.0.1:5000/api/alerts/"
+            backend_url
+            or "http://127.0.0.1:5000/api/alerts/"
         )
+
+        self.session = requests.Session()
 
     def process_packet(
         self,
@@ -37,57 +46,59 @@ class DetectionService:
         interface="unknown",
         packet_size=42
     ):
-        """
-        Convert a captured ARP packet into the format
-        expected by Person 2's DetectionManager.
-        """
+        packet = {
+            "timestamp": timestamp.timestamp()
+            if hasattr(timestamp, "timestamp")
+            else timestamp,
+            "src_ip": source_ip,
+            "src_mac": source_mac.lower(),
+            "dst_ip": target_ip,
+            "dst_mac": target_mac.lower(),
+            "op": str(operation).lower(),
+            "interface": interface,
+            "packet_size": packet_size
+        }
 
-        arp_operation = ARPOperation(operation)
-
-        packet = ARPPacket(
-            timestamp=timestamp,
-            source_ip=source_ip,
-            source_mac=source_mac,
-            target_ip=target_ip,
-            target_mac=target_mac,
-            operation=arp_operation,
-            interface=interface,
-            packet_size=packet_size
-        )
-
-        detections = self.manager.process_packet(packet)
+        detections = self.detector.process(packet)
 
         for detection in detections:
-            self._send_detection(detection)
+            self._send_detection(detection, packet)
 
         return detections
 
-    def _send_detection(self, detection):
-        """
-        Send a DetectionResult to the Flask backend.
-        """
-
-        payload = detection.to_dict()
+    def _send_detection(self, detection, packet):
+        payload = {
+            "detection_id": str(uuid.uuid4()),
+            "event_type": detection.event_type,
+            "severity": detection.severity.upper(),
+            "reason": detection.reason,
+            "timestamp": detection.timestamp,
+            "affected_device": {
+                "mac": detection.affected_mac,
+                "ip": detection.affected_ip
+            },
+            "additional_info": {
+                "rule": detection.rule,
+                "source": detection.source,
+                "victim_ip": detection.affected_ip,
+                "packet_timestamp": detection.packet_timestamp,
+                "detection_latency_ms": detection.detection_latency_ms
+            },
+            "source_packet": packet
+        }
 
         try:
-
-            response = requests.post(
+            response = self.session.post(
                 self.backend_url,
                 json=payload,
                 timeout=5
             )
 
             if response.status_code not in (200, 201):
-
                 print(
-                    "Backend alert error:",
-                    response.status_code,
-                    response.text
+                    f"Backend alert error: HTTP "
+                    f"{response.status_code}: {response.text}"
                 )
 
         except requests.RequestException as error:
-
-            print(
-                "Could not send detection to backend:",
-                error
-            )
+            print(f"Could not send detection to backend: {error}")

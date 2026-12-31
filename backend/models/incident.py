@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from database.database import db
 
 
@@ -17,7 +17,7 @@ class Incident(db.Model):
     target_ip = db.Column(db.String(45), nullable=True)
     impact_summary = db.Column(db.Text, nullable=True)
 
-    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
     resolved_at = db.Column(db.DateTime, nullable=True)
 
     # Relationships

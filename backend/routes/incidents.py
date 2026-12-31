@@ -86,8 +86,8 @@ def update_incident(incident_id):
             )
 
     if data.get("status") == "RESOLVED":
-        from datetime import datetime
-        incident.resolved_at = datetime.utcnow()
+        from datetime import datetime, timezone
+        incident.resolved_at = datetime.now(timezone.utc)
 
     db.session.commit()
 

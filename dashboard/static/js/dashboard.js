@@ -357,6 +357,14 @@ async function loadDevices() {
                         </td>
 
                         <td>
+                            ${
+                                device.mapping_conflict
+                                    ? '<span class="status-badge suspicious">CONFLICT DETECTED</span>'
+                                    : '<span class="status-badge normal">NO CONFLICT</span>'
+                            }
+                        </td>
+
+                        <td>
                             <span class="device-hostname">
                                 ${escapeHtml(
                                     device.hostname || "UNKNOWN"
@@ -847,6 +855,55 @@ async function loadImpact() {
         // -----------------------------
         // LATEST METRIC
         // -----------------------------
+
+        // -----------------------------
+        // DATA SOURCE INFORMATION
+        // -----------------------------
+
+        let evaluationDetails = {};
+
+        try {
+            evaluationDetails = typeof latest.details === "string"
+                ? JSON.parse(latest.details || "{}")
+                : (latest.details || {});
+        } catch (error) {
+            evaluationDetails = {};
+        }
+
+        const source = evaluationDetails.data_source || "unspecified";
+
+        const sourceElement = document.getElementById("impact-source");
+        const sourceLabel = document.getElementById("impact-source-label");
+        const sourceDescription = document.getElementById("impact-source-description");
+        const improvementElement = document.getElementById("impact-improvement");
+
+        if (source === "controlled synthetic evaluation") {
+            sourceElement.innerHTML =
+                '<span class="pulse-dot"></span> CONTROLLED EVALUATION';
+
+            sourceLabel.textContent = "SYNTHETIC DATA";
+
+            sourceDescription.textContent =
+                "These metrics were generated from ARPShield's controlled synthetic evaluation. They do not represent live network telemetry.";
+
+            improvementElement.textContent =
+                evaluationDetails.improvement_percent != null
+                    ? `Post-mitigation improvement: ${Number(evaluationDetails.improvement_percent).toFixed(2)}%`
+                    : "";
+
+            document.getElementById("impact-chart-title").textContent =
+                "CONTROLLED EVALUATION // ARP RATE SAMPLES";
+        } else {
+            sourceElement.innerHTML =
+                '<span class="pulse-dot"></span> ' + source.toUpperCase();
+
+            sourceLabel.textContent = source.toUpperCase();
+
+            sourceDescription.textContent =
+                "Data source: " + source;
+
+            improvementElement.textContent = "";
+        }
 
         document.getElementById(
             "impact-arp-rate"

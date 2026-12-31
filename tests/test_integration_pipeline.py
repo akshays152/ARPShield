@@ -180,9 +180,15 @@ class TestEndToEndIntegrationPipeline(unittest.TestCase):
 
         # 4. Prevention DRY_RUN controller + ImpactAnalyzer
         controller = MitigationController(dry_run=True)
-        mit_res = controller.apply("ISOLATE_DEVICE", {"ip": attacker_ip, "mac": attacker_mac})
+        mit_res = controller.apply(
+            "ISOLATE_DEVICE",
+            {"ip": attacker_ip, "mac": attacker_mac}
+        )
         self.assertEqual(mit_res.status, "DRY_RUN")
-        rec_res = controller.recover({"ip": attacker_ip, "mac": attacker_mac})
+
+        rec_res = controller.recover(
+            {"ip": attacker_ip, "mac": attacker_mac}
+        )
         self.assertEqual(rec_res.status, "DRY_RUN")
 
         impact = ImpactAnalyzer().analyze(

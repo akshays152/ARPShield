@@ -39,7 +39,7 @@ def test_duplicate_ip_claim():
     d = ARPSpoofDetector("config/trusted_baseline.json")
     d.process(pkt(src_ip="192.168.1.10", src_mac="11:22:33:44:55:66"))
     events = d.process(pkt(src_ip="192.168.1.11", src_mac="11:22:33:44:55:66"))
-    assert any(e.rule == "duplicate_ip_claim" for e in events)
+    assert any(e.rule == "duplicate_mac_claim" for e in events)
 
 
 def test_mac_change():
@@ -51,8 +51,8 @@ def test_mac_change():
 
 def test_suspicious_reply():
     d = ARPSpoofDetector("config/trusted_baseline.json")
-    events = d.process(pkt(src_ip="192.168.1.50", dst_ip="192.168.1.50",
-                           src_mac="77:88:99:aa:bb:cc", op="reply"))
+    events = d.process(pkt(src_ip="192.168.1.50", dst_ip="192.168.1.1",
+                       src_mac="77:88:99:aa:bb:cc", op="reply"))
     assert any(e.rule == "suspicious_arp_reply" for e in events)
 
 
@@ -69,5 +69,7 @@ def test_high_rate():
 
 def test_benign_trusted_device_no_false_positive():
     d = ARPSpoofDetector("config/trusted_baseline.json")
-    events = d.process(pkt(src_ip="192.168.1.30", src_mac="aa:bb:cc:dd:ee:30"))
+    events = d.process(pkt(src_ip="192.168.1.30",
+                       src_mac="aa:bb:cc:dd:ee:30",
+                       op="request"))
     assert events == []

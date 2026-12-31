@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from database.database import db
 
 
@@ -19,9 +19,9 @@ class IpMacMapping(db.Model):
     conflict_detected = db.Column(db.Boolean, nullable=False, default=False, index=True)
     change_count = db.Column(db.Integer, nullable=False, default=0)
 
-    first_seen = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    first_seen = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     last_seen = db.Column(
-        db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow
+        db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc)
     )
 
     def to_dict(self) -> dict:

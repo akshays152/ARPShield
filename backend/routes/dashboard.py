@@ -1,3 +1,4 @@
+import json
 from flask import Blueprint, jsonify
 from sqlalchemy import func
 
@@ -98,13 +99,23 @@ def overview():
     impact = None
 
     if latest_impact:
+        details = {}
+
+        if latest_impact.details:
+            try:
+                details = json.loads(latest_impact.details)
+            except (ValueError, TypeError):
+                details = {}
+
         impact = {
             "arp_rate_per_sec": latest_impact.arp_rate_per_sec,
             "request_reply_ratio": latest_impact.request_reply_ratio,
             "unique_mac_count": latest_impact.unique_mac_count,
             "flood_detected": latest_impact.flood_detected,
             "affected_hosts_count": latest_impact.affected_hosts_count,
-            "bandwidth_kbps": latest_impact.bandwidth_kbps
+            "bandwidth_kbps": latest_impact.bandwidth_kbps,
+            "data_source": details.get("data_source", "unspecified"),
+            "evaluation_details": details
         }
 
 
