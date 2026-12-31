@@ -33,8 +33,8 @@ class LegitimateNewHostScenario(BaseScenario):
         t = base_time or datetime.now()
         packets = []
 
-        new_ip = "192.168.1.30"
-        new_mac = "00:11:22:33:44:30"
+        new_ip = "192.168.1.31"
+        new_mac = "00:11:22:33:44:31"
         peer_ip = "192.168.1.11"
         peer_mac = NORMAL_HOSTS[peer_ip]
 
