@@ -1,3 +1,4 @@
+
 """Post-mitigation monitoring for ARPShield.
 
 This module records simple before/after traffic observations so the
@@ -59,10 +60,8 @@ class MitigationMonitor:
             / before_rate
         ) * 100.0
 
-        return round(
-            max(0.0, reduction),
-            2,
-        )
+        # Preserve negative values when traffic increases.
+        return round(reduction, 2)
 
     def evaluate(
         self,

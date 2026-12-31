@@ -1,3 +1,4 @@
+
 """Network disruption and mitigation impact measurement."""
 
 from dataclasses import asdict, dataclass
@@ -48,10 +49,8 @@ class ImpactAnalyzer:
             (before - after) / before
         ) * 100.0
 
-        return round(
-            max(0.0, reduction),
-            2,
-        )
+        # Preserve negative values when traffic increases.
+        return round(reduction, 2)
 
     def analyze(
         self,
