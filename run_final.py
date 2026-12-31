@@ -11,12 +11,15 @@ from testing.integration.detection_adapter import DetectionAdapter, DetectionEve
 from detection_engine.detector import ARPSpoofDetector
 from testing.integration.detection_adapter import MitigationResult
 
+
 class Person2Detector(DetectionAdapter):
     def __init__(self):
         original_cwd = os.getcwd()
-        os.chdir(os.path.join(original_cwd, "detection", "arp-detection"))
-        self.detector = ARPSpoofDetector()
-        os.chdir(original_cwd)
+        try:
+            os.chdir(os.path.join(original_cwd, "detection", "arp-detection"))
+            self.detector = ARPSpoofDetector()
+        finally:
+            os.chdir(original_cwd)
         self.stats = {
             "total_detections": 0,
             "by_severity": {},
@@ -26,7 +29,7 @@ class Person2Detector(DetectionAdapter):
 
     def analyze_packet(self, packet):
         self.stats["packets_processed"] += 1
-        
+
         # Map testing dict to Person 2 new dict structure
         dt_str = packet.get("timestamp", datetime.now().isoformat())
         # Try to parse timestamp to float or just use current time
@@ -37,13 +40,13 @@ class Person2Detector(DetectionAdapter):
                 pkt_time = float(dt_str)
             else:
                 if dt_str.endswith("Z"):
-                     dt_str = dt_str[:-1] + "+00:00"
+                    dt_str = dt_str[:-1] + "+00:00"
                 pkt_time = datetime.fromisoformat(dt_str).timestamp()
-        except:
+        except Exception:
             pass
 
         op = "request" if packet.get("operation") == "request" else "reply"
-        
+
         arp_pkt = {
             "timestamp": pkt_time,
             "src_ip": packet.get("sender_ip", ""),
@@ -52,24 +55,26 @@ class Person2Detector(DetectionAdapter):
             "dst_mac": packet.get("target_mac", ""),
             "op": op,
         }
-        
+
         results = self.detector.process(arp_pkt)
-        
+
         events = []
         for r in results:
+            # process() returns DetectionEvent dataclasses now, not dicts
+            r_dict = r.to_dict() if hasattr(r, "to_dict") else r
             self.stats["total_detections"] += 1
-            sev = r.get("severity", "MEDIUM")
-            ev_type = r.get("rule", "UNKNOWN_RULE")
+            sev = r_dict.get("severity", "MEDIUM")
+            ev_type = r_dict.get("rule", "UNKNOWN_RULE")
             self.stats["by_severity"][sev] = self.stats["by_severity"].get(sev, 0) + 1
             self.stats["by_event_type"][ev_type] = self.stats["by_event_type"].get(ev_type, 0) + 1
-            
+
             events.append(DetectionEvent(
-                event_type=ev_type,
+                event_type=r_dict.get("event_type", ev_type),
                 severity=sev,
-                reason=r.get("reason", ""),
-                affected_ip=arp_pkt["src_ip"],
-                affected_mac=arp_pkt["src_mac"],
-                timestamp=datetime.fromtimestamp(pkt_time).isoformat(),
+                reason=r_dict.get("reason", ""),
+                affected_ip=r_dict.get("affected_ip", arp_pkt["src_ip"]),
+                affected_mac=r_dict.get("affected_mac", arp_pkt["src_mac"]),
+                timestamp=r_dict.get("timestamp", datetime.fromtimestamp(pkt_time).isoformat()),
                 additional_info={}
             ))
         return events
@@ -85,9 +90,11 @@ class Person2Detector(DetectionAdapter):
 
     def reset(self):
         original_cwd = os.getcwd()
-        os.chdir(os.path.join(original_cwd, "detection", "arp-detection"))
-        self.detector = ARPSpoofDetector()
-        os.chdir(original_cwd)
+        try:
+            os.chdir(os.path.join(original_cwd, "detection", "arp-detection"))
+            self.detector = ARPSpoofDetector()
+        finally:
+            os.chdir(original_cwd)
         self.stats = {
             "total_detections": 0,
             "by_severity": {},
@@ -95,9 +102,10 @@ class Person2Detector(DetectionAdapter):
             "packets_processed": 0
         }
 
+
 if __name__ == "__main__":
     os.makedirs("final_evaluation", exist_ok=True)
-    
+
     mitigation_res = MitigationResult(
         triggered=True,
         start_time=datetime.now().isoformat(),
@@ -106,12 +114,12 @@ if __name__ == "__main__":
         devices_before=5,
         devices_after=4
     )
-    
+
     print("Running final evaluation with Person 2's new ARPSpoofDetector...")
     results = run_evaluation(
         detector=Person2Detector(),
         mitigation=mitigation_res,
         output_dir="final_evaluation"
     )
-    
+
     print("Final evaluation completed. Results saved to final_evaluation/")
