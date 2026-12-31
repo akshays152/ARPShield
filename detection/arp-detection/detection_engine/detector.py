@@ -16,6 +16,7 @@ class DetectionContext:
         self.baseline = BaselineManager(baseline_path)
         self.arp_table = ARPTable()
         self.rate_tracker = RateTracker(window=1.0)
+        self.last_alert = {}   # <-- ADD THIS: (rule, ip, mac) -> timestamp
 
 
 class ARPSpoofDetector:
