@@ -1,29 +1,35 @@
-from detection_engine.alert_generator import make_alert
-from detection_engine.severity import severity_for
+import json
+import os
 
 
-def check(packet, ctx):
-    ip = packet["src_ip"]
-    mac = packet["src_mac"].lower()
+class BaselineManager:
+    def __init__(self, path="config/trusted_baseline.json"):
+        self.path = path
+        self.gateway_ip = None
+        self.gateway_mac = None
+        self.trusted = {}
+        self.load()
 
-    trusted_mac = ctx.baseline.get_trusted_mac(ip)
+    def load(self):
+        if not os.path.exists(self.path):
+            raise FileNotFoundError(f"Baseline file not found: {self.path}")
+        with open(self.path, "r") as f:
+            data = json.load(f)
+        self.gateway_ip = data.get("gateway_ip")
+        self.gateway_mac = data.get("gateway_mac", "").lower()
+        self.trusted = {
+            ip: mac.lower()
+            for ip, mac in data.get("trusted_devices", {}).items()
+        }
 
-    # Unknown IP is not a baseline violation. It may be a benign new device.
-    if not trusted_mac:
-        return None
+    def is_trusted(self, ip, mac):
+        return self.trusted.get(ip) == mac.lower()
 
-    if mac != trusted_mac:
-        return make_alert(
-            rule="baseline_violation",
-            event_type="baseline_violation",
-            severity=severity_for("baseline_violation"),
-            attacker_mac=mac,
-            attacker_ip=ip,
-            victim_ip=ip,
-            affected_ip=ip,
-            affected_mac=mac,
-            reason=f"IP {ip} claimed by MAC {mac}, expected trusted MAC {trusted_mac}",
-            evidence={"expected_mac": trusted_mac, "observed_mac": mac},
-            recommended_action="Verify device and review ARP cache",
-        )
-    return None
+    def get_trusted_mac(self, ip):
+        return self.trusted.get(ip)
+
+    def is_gateway_ip(self, ip):
+        return ip == self.gateway_ip
+
+    def is_gateway_mac(self, mac):
+        return mac.lower() == self.gateway_mac
