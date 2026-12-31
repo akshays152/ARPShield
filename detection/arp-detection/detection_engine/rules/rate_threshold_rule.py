@@ -10,7 +10,7 @@ class RateTracker:
         self.events = defaultdict(deque)  # mac -> deque of timestamps
 
     def add(self, mac, ts=None):
-        ts = ts or time.time()
+        ts = ts if ts is not None else time.time()
         dq = self.events[mac]
         dq.append(ts)
         while dq and ts - dq[0] > self.window:
@@ -26,7 +26,7 @@ THRESHOLDS = [
 
 
 def check(packet, ctx):
-    count = ctx.rate_tracker.add(packet["src_mac"])
+    count = ctx.rate_tracker.add(packet["src_mac"], packet.get("timestamp"))
     for threshold, rule in THRESHOLDS:
         if count > threshold:
             return make_alert(
