@@ -1,10 +1,9 @@
+
 """Controlled and reversible mitigation layer for ARPShield.
 
-This module provides a safe abstraction for defensive containment.
-The default implementation is a dry-run suitable for development and
-authorized laboratory testing.
-
-No destructive or permanent network changes are performed here.
+All mitigation and recovery actions are simulated.
+No host network configuration is modified.
+Live network containment is disabled.
 """
 
 from dataclasses import asdict, dataclass
@@ -28,11 +27,7 @@ class MitigationResult:
 
 
 class MitigationController:
-    """Execute controlled defensive actions.
-
-    By default, actions are simulated. This allows the response pipeline
-    to be tested without modifying the host network configuration.
-    """
+    """Execute simulated defensive actions."""
 
     SAFE_ACTIONS = {
         "ALERT_ADMIN",
@@ -46,9 +41,7 @@ class MitigationController:
 
     @staticmethod
     def _timestamp() -> str:
-        return datetime.now(
-            timezone.utc
-        ).isoformat()
+        return datetime.now(timezone.utc).isoformat()
 
     @staticmethod
     def _target_key(
@@ -63,79 +56,76 @@ class MitigationController:
         action: str,
         target: Dict[str, Optional[str]],
     ) -> MitigationResult:
-        """Apply a controlled mitigation action."""
+        """Apply a simulated defensive action."""
 
         if action not in self.SAFE_ACTIONS:
             raise ValueError(
                 f"Unsupported mitigation action: {action}"
             )
 
+        if not self.dry_run:
+            raise RuntimeError(
+                "Live mitigation is disabled. "
+                "Only DRY_RUN actions are supported."
+            )
+
         timestamp = self._timestamp()
+        target_copy = dict(target)
 
         if action == "ALERT_ADMIN":
-            return MitigationResult(
-                action=action,
-                status="COMPLETED",
-                target=target,
-                timestamp=timestamp,
-                message="Administrator alert generated.",
+            message = (
+                "DRY_RUN: Administrator alert simulated; "
+                "no external notification was sent."
             )
 
-        if action == "MARK_DEVICE_UNTRUSTED":
-            return MitigationResult(
-                action=action,
-                status="COMPLETED",
-                target=target,
-                timestamp=timestamp,
-                message=(
-                    "Device marked for untrusted handling."
-                ),
+        elif action == "MARK_DEVICE_UNTRUSTED":
+            message = (
+                "DRY_RUN: Device marked for untrusted handling; "
+                "no persistent trust configuration was changed."
             )
 
-        # ISOLATE_DEVICE
-        key = self._target_key(target)
+        else:
+            # ISOLATE_DEVICE: simulated containment only.
+            key = self._target_key(target)
 
-        if self.dry_run:
             self.active_containments[key] = {
-                "target": dict(target),
+                "target": target_copy,
                 "started_at": timestamp,
                 "mode": "DRY_RUN",
             }
 
-            return MitigationResult(
-                action=action,
-                status="COMPLETED",
-                target=target,
-                timestamp=timestamp,
-                message=(
-                    "Dry-run containment recorded; "
-                    "no network configuration changed."
-                ),
+            message = (
+                "DRY_RUN: Containment recorded; "
+                "no network configuration changed."
             )
 
-        raise RuntimeError(
-            "Live network containment is disabled in the "
-            "current ARPShield mitigation controller."
+        return MitigationResult(
+            action=action,
+            status="DRY_RUN",
+            target=target_copy,
+            timestamp=timestamp,
+            message=message,
         )
 
     def recover(
         self,
         target: Dict[str, Optional[str]],
     ) -> MitigationResult:
-        """Recover a previously contained device."""
+        """Clear a simulated containment record."""
 
         key = self._target_key(target)
         timestamp = self._timestamp()
+        target_copy = dict(target)
 
         if key not in self.active_containments:
             return MitigationResult(
                 action="RECOVER_DEVICE",
                 status="NOT_FOUND",
-                target=target,
+                target=target_copy,
                 timestamp=timestamp,
                 message=(
-                    "No active containment record exists "
-                    "for this target."
+                    "No active simulated containment record "
+                    "exists for this target."
                 ),
             )
 
@@ -143,12 +133,12 @@ class MitigationController:
 
         return MitigationResult(
             action="RECOVER_DEVICE",
-            status="RECOVERED",
-            target=target,
+            status="DRY_RUN",
+            target=target_copy,
             timestamp=timestamp,
             message=(
-                "Containment record removed and the "
-                "target marked as recovered."
+                "DRY_RUN: Simulated containment record cleared. "
+                "Actual device or network recovery has not been verified."
             ),
         )
 
@@ -156,12 +146,13 @@ class MitigationController:
         self,
         target: Dict[str, Optional[str]],
     ) -> bool:
-        """Check whether a target has an active containment record."""
+        """Check whether a simulated containment record exists."""
 
         return (
             self._target_key(target)
             in self.active_containments
         )
+
     def monitor(
         self,
         target: Dict[str, Optional[str]],
@@ -169,7 +160,7 @@ class MitigationController:
         after_rate: float,
         reduction_threshold: float = 20.0,
     ):
-        """Evaluate traffic reduction after mitigation."""
+        """Evaluate supplied before/after traffic observations."""
 
         from prevention.monitoring import MitigationMonitor
 

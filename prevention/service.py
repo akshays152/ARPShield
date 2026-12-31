@@ -1,3 +1,4 @@
+
 """Person-4 defensive response service.
 
 The service consumes DetectionResult objects produced by Person 2.
@@ -9,6 +10,7 @@ administrator approval gate before any response can execute.
 
 from dataclasses import asdict
 from typing import Any, Dict
+from uuid import uuid4
 
 from detection.src.detection_models import DetectionResult, Severity
 
@@ -123,9 +125,7 @@ class RiskResponseService:
 
         if action:
             response = self.responses.create_request(
-                request_id=(
-                    f"resp-{len(self.responses.requests) + 1}"
-                ),
+                request_id=f"resp-{uuid4().hex}",
                 incident_id=incident["timestamp"],
                 action=action,
                 target={
