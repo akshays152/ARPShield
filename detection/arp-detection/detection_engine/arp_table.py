@@ -11,7 +11,7 @@ class ARPTable:
         self.mac_change_window = mac_change_window
 
     def update(self, ip, mac, timestamp=None):
-        ts = timestamp or time.time()
+        ts = timestamp if timestamp is not None else time.time()
         mac = mac.lower()
         self.ip_to_macs[ip].append((mac, ts))
         self.mac_to_ips[mac].append((ip, ts))
@@ -32,9 +32,9 @@ class ARPTable:
         ips = set(self.get_ips_for_mac(mac))
         return len(ips) > 1
 
-    def mac_changed(self, ip, window=None):
+    def mac_changed(self, ip, window=None, now=None):
         """Check if a device changed MAC recently."""
         window = window or self.mac_change_window
-        now = time.time()
+        now = now if now is not None else time.time()
         recent = [m for m, ts in self.ip_to_macs.get(ip, []) if now - ts <= window]
         return len(set(recent)) > 1
